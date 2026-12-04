@@ -1,4 +1,80 @@
-# Battlesnake Python Starter Project
+# Battlesnake ローカルDuelテスト
+
+**初めて使う方は [セットアップ・使い方ガイド](docs/setup-and-usage.md) を参照してください。**
+Windowsでの初回準備、普段の対戦、100試合の集計、死亡直前の確認、エラー対処を順番に説明しています。
+
+Soloのコードは `solo/`、Duelで開発するコードは `duel/main.py` です。
+Dockerや追加ターミナルは不要です。Python 3.10〜3.13を使用してください
+（動作確認：Windows / Python 3.13.2 / Flask 2.3.2）。
+
+## 最初のセットアップ
+
+リポジトリのルートで実行します。Windowsでは同梱の `battlesnake.exe` を使用します。
+
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+```
+
+PowerShellで仮想環境の有効化が制限される場合、設定変更は不要です。
+以後の `python` を `.venv\Scripts\python.exe` に読み替えて実行できます。
+`python` が見つからず `py` が使用できる環境では、最初のコマンドを `py -m venv .venv` にします。
+
+macOS / Linuxでは `source .venv/bin/activate` で有効化してください。
+対応OS・CPUの[公式CLI](https://github.com/BattlesnakeOfficial/rules/releases)を
+`battlesnake` という名前でルートに配置し、`chmod +x battlesnake` を実行します。
+PATH上のCLI、または `--cli PATH` でも指定できます。Windows用exeは他OSでは使用しません。
+
+## 対戦と100試合テスト
+
+```powershell
+python duel.py --opponent random
+python duel.py --opponent champion
+python duel.py --opponent random --games 100
+python duel.py --opponent random --games 100 --no-browser
+python duel.py --list
+python duel.py --help
+```
+
+11×11・1対1・standardルール・応答制限500msで、2体のサーバーを自動起動します。
+対戦後はサーバーを停止し、集計と保存済みリプレイをブラウザに表示します。
+ライブ配信ではなく、終了後に確認するリプレイです。`--no-browser` は自動表示だけを省略します。
+
+結果は毎回新しい `results/日時/` に保存されます。
+
+- `index.html`：試合を選択し、終了盤面・死亡直前・前後のターンを確認。矢印キー、スライダー、再生にも対応。
+- `results.csv`：各試合のSeed、勝敗、終了ターン、エラー。
+- `summary.json`：勝率、引き分け率、平均・中央値・最小・最大・標準偏差・分位点と実行条件。
+- `game-001/` など：CLIの元データ、HTTP記録、各サーバーのログ、個別結果。
+
+`index.html` は後からダブルクリックで開けます。共有する場合は日時フォルダ全体を渡してください。
+ブラウザ確認にインターネットや継続稼働するサーバーは不要です。結果はGitの追跡対象外です。
+
+Championは現在、初期Duel実装をコピーした**チーム未選定の暫定版**です。
+更新方法、統計の定義、エラー対処、Botの追加方法は
+[ローカルDuelの詳細](docs/local-duel.md)と[対戦相手の出典・管理](opponents/README.md)を参照してください。
+
+## 開発対象とテスト
+
+`duel/main.py` の `move(game_state)` を編集します。`solo/` や `opponents/` の変更は不要です。
+
+```powershell
+python -m unittest discover -s tests -v
+```
+
+Soloの従来の起動方法も継続して使えます。
+
+```powershell
+python -m solo.main
+python -m solo.cmd
+```
+
+`solo.cmd` は従来のSolo用100試合スクリプトです。Duelの100試合は `duel.py --games 100` を使用します。
+
+---
+
+# Original Python Starter documentation
 
 An official Battlesnake template written in Python. Get started at [play.battlesnake.com](https://play.battlesnake.com).
 
@@ -23,7 +99,7 @@ pip install -r requirements.txt
 Start your Battlesnake
 
 ```sh
-python main.py
+python -m solo.main
 ```
 
 You should see the following output once it is running
