@@ -25,7 +25,7 @@ _DIRECTIONS = {
 # 体長に応じて、現在採用しているshort／long戦略を呼び出す。
 def _current_strategy(game_state: typing.Dict) -> typing.Dict:
     """Return the move chosen by the current length-based strategy."""
-    if game_state["you"]["length"] >= 12:
+    if game_state["you"]["length"] >= 7:
         return move_long(game_state)
     return move_short(game_state)
 
@@ -35,32 +35,9 @@ def _current_strategy(game_state: typing.Dict) -> typing.Dict:
 # 予測では候補を1つに絞らず、候補をすべて調べる。
 # ただし、体力11以上でりんご以外の安全な方向がある場合は、
 # 確定したりんご回避ルールに従ってりんご方向を候補から除外する。
-def _candidate_moves(game_state: typing.Dict) -> typing.List[str]:
-    """Return all moves that the lookahead is allowed to examine."""
-    safe_moves, next_positions = get_safe_moves(game_state)
-    if not safe_moves:
-        return []
-
-    health = game_state["you"]["health"]
-    if health < 11:
-        return safe_moves
-
-    food_cells = {
-        (food["x"], food["y"])
-        for food in game_state["board"].get("food", [])
-    }
-    non_food_moves = [
-        move
-        for move in safe_moves
-        if (
-            next_positions[move]["x"],
-            next_positions[move]["y"],
-        ) not in food_cells
-    ]
-
-    # りんご以外の安全な方向がある場合は、それらだけを調べる。
-    # すべてりんごの場合は候補を空にせず、生存を優先する。
-    return non_food_moves or safe_moves
+def _candidate_moves(game_state):
+    safe_moves, _ = get_safe_moves(game_state)
+    return safe_moves
 
 
 # 現在の戦略が選ぶ方向を、候補の優先順位として利用する。
