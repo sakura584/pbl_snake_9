@@ -1,9 +1,8 @@
 from collections import deque
 import typing
 
+from .common import get_safe_moves
 
-# BFSで使う、各方向の座標変化。
-# Battlesnakeは上下左右にしか移動できない。
 _DIRECTIONS = {
     "up": (0, 1),
     "down": (0, -1),
@@ -12,71 +11,114 @@ _DIRECTIONS = {
 }
 
 
-# 座標を扱いやすい(x, y)形式のタプルへ変換する。
 def point(cell: typing.Dict) -> typing.Tuple[int, int]:
     """Convert a coordinate dictionary into an (x, y) tuple."""
     return cell["x"], cell["y"]
 
 
-# 頭から目的地までの経路をBFSで探索し、
-# その経路の最初の1手だけを返す。
-#
-# safe_movesには、頭から最初に進む方向として許可されている方向を渡す。
-# targetsには、到達したいマス（りんごやしっぽ）を渡す。
-# avoid_food=Trueの場合は、経路の途中でりんごを通らないようにする。
 def find_path_move(
     game_state: typing.Dict,
     safe_moves: typing.List[str],
     targets: typing.Set[typing.Tuple[int, int]],
     avoid_food: bool = False,
 ) -> typing.Optional[str]:
-    """Return the first move on a safe BFS path to a target in solo mode."""
+    """自分と相手の体・危険マスを避けつつ targets への最短経路の最初の手を返す。"""
+    if not safe_moves or not targets:
+        return None
+
     board = game_state["board"]
+    width = board["width"]
+    height = board["height"]
     snake = game_state["you"]
     body = [point(part) for part in snake["body"]]
-    food = {
-        point(cell)
-        for cell in board.get("food", [])
-    }
+    my_length = snake.get("length", len(body))
 
-    # soloでは、自分の体だけを障害物として扱う。
-    # 通常はこのターンにしっぽが移動するため、現在のしっぽは通行可能にする。
+    food = {point(cell) for cell in board.get("food", [])}
+
+    # 自分の体（しっぽ以外）、相手の体、自分以上の相手の頭隣を障害物扱い
     blocked = set(body[:-1])
 
-    # りんごを避ける場合は、りんごのマスも障害物に追加する。
+    for other in board.get("snakes", []):
+        if other.get("id") == snake.get("id"):
+            continue
+        o_body = [point(p) for p in other.get("body", [])]
+        if not o_body:
+            continue
+        blocked.update(o_body)
+        o_length = other.get("length", len(o_body))
+        if o_length >= my_length:
+            ox, oy = o_body[0]
+            for dx, dy in _DIRECTIONS.values():
+                nx, ny = ox + dx, oy + dy
+                if 0 <= nx < width and 0 <= ny < height:
+                    blocked.add((nx, ny))
+
     if avoid_food:
         blocked.update(food)
 
-    # BFSのキューには、現在位置と「最初に選んだ方向」を保存する。
-    # 近いマスから調べるため、最初に見つかった目的地が最短経路になる。
+    # 目的地自体は通行可能にする
+    blocked -= targets
+
     queue = deque([(body[0], None)])
     visited = {body[0]}
 
     while queue:
         cell, first_move = queue.popleft()
 
-        # 目的地に到達したら、経路全体ではなく最初の方向だけ返す。
         if cell in targets and first_move is not None:
             return first_move
 
         for move, (dx, dy) in _DIRECTIONS.items():
-            # 頭から最初に進む方向は、即死判定済みのsafe_movesに限定する。
             if first_move is None and move not in safe_moves:
                 continue
 
-            target = cell[0] + dx, cell[1] + dy
-            inside_board = (
-                0 <= target[0] < board["width"]
-                and 0 <= target[1] < board["height"]
-            )
-            if (
-                inside_board
-                and target not in blocked
-                and target not in visited
-            ):
-                # 未探索の安全なマスを、次に探索する候補へ追加する。
+            target = (cell[0] + dx, cell[1] + dy)
+            inside_board = 0 <= target[0] < width and 0 <= target[1] < height
+            if inside_board and target not in blocked and target not in visited:
                 visited.add(target)
                 queue.append((target, first_move or move))
 
-    # 目的地まで到達できる経路がない場合はNoneを返す。
     return None
+
+
+def get_strategy_moves(
+    game_state: typing.Dict,
+) -> typing.Tuple[typing.List[str], typing.Dict[str, typing.Dict], typing.List[str]]:
+    """
+    common の結果とリンゴへの経路探索をもとに、
+    優先度順に並べた候補手リスト moves を返す。
+    """
+    safe_moves, next_positions, priority_moves = get_safe_moves(game_state)
+    if not safe_moves:
+        return [], next_positions, []
+
+    food_cells = {
+        (food["x"], food["y"])
+        for food in game_state["board"].get("food", [])
+    }
+    food_move = find_path_move(
+        game_state,
+        safe_moves,
+        food_cells,
+        avoid_food=False,
+    )
+
+    def min_food_dist(pos: typing.Dict[str, int]) -> int:
+        if not food_cells:
+            return 9999
+        return min(
+            abs(pos["x"] - fx) + abs(pos["y"] - fy)
+            for fx, fy in food_cells
+        )
+
+    def move_priority(move: str) -> int:
+        score = 0
+        if move in priority_moves:
+            score += 1000
+        if move == food_move:
+            score += 200
+        score -= min_food_dist(next_positions[move]) * 10
+        return score
+
+    ordered_moves = sorted(safe_moves, key=move_priority, reverse=True)
+    return ordered_moves, next_positions, priority_moves
