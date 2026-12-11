@@ -92,6 +92,43 @@ python -m solo.cmd
 
 # Original Python Starter documentation
 
+## Duel Snake（Daichi版）
+
+チームのDuel用Snakeは `duel/main.py` です。
+[PR #6](https://github.com/sakura584/pbl_snake_9/pull/6) のDaichi版を `battle/daichi.py` から移植しました。
+戦略の判断ロジックは変更せず、補助コードも `duel/common.py` に独立して配置しています。
+元コミットと接続のための変更は [`duel/source.json`](duel/source.json) に記録しています。
+既存のライセンス通知は `duel/LICENSE` に保持しています。
+
+リポジトリのルートで実行します。
+
+```powershell
+python -m pip install -r requirements.txt
+python -m duel.main
+```
+
+`http://localhost:8000` でHTTPサーバーが起動します。
+`GET /`、`POST /start`、`POST /move`、`POST /end` に対応しています。
+ポートを変える場合は、PowerShellで `$env:PORT = "8100"` を設定してから起動してください。
+
+Soloは従来どおり `python -m solo.main` で起動できます。
+SoloとDuelを同時に起動するときは、別々のターミナルで異なるポートを指定します。
+このブランチは戦略の移植用で、別ブランチにある `duel.py` の自動対戦ツールは含んでいません。
+自動対戦ツール側からは、同じ `duel.main.move(game_state)` インターフェースで利用できます。
+
+### 起動・対戦の検証
+
+```powershell
+python -m unittest discover -s tests -v
+```
+
+単体テストに加え、同梱CLIがある場合はDaichi版と既存Solo版を
+11×11・standard・500msで3試合対戦させます。
+テスト用サーバーは自動起動・終了するため、手動起動は不要です。
+macOS/Linuxでは対応するCLIを `battlesnake` という名前でルートかPATH上に配置してください。
+
+---
+
 An official Battlesnake template written in Python. Get started at [play.battlesnake.com](https://play.battlesnake.com).
 
 ![Battlesnake Logo](https://media.battlesnake.com/social/StarterSnakeGitHubRepos_Python.png)
