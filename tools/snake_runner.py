@@ -28,11 +28,12 @@ def check_port(port):
     with socket.socket() as sock:
         if os.name == "nt":
             sock.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        else:
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
             sock.bind(("0.0.0.0", port))
         except OSError as error:
             raise RuntimeError(f"Port {port} is unavailable. Use --port / --opponent-port.") from error
-
 
 @contextmanager
 def snake_server(module, port, log_path, record_path, seed, color, source_root=None):
