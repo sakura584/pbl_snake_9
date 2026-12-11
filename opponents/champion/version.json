@@ -1,0 +1,6 @@
+{
+  "label": "baseline-v1-provisional",
+  "status": "暫定版。チームが最良と選定したSnakeではありません。",
+  "source": "duel/main.py (initial deterministic Duel baseline)",
+  "sha256": "d2c4dd0ba5935b01ed1bef7a98ec0fc26c99a7faaf23edbc038e9643b7fcfc4b"
+}

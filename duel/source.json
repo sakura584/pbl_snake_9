@@ -1,0 +1,16 @@
+{
+  "name": "daichi1",
+  "author": "Daichi-Hirota",
+  "pull_request": "https://github.com/sakura584/pbl_snake_9/pull/6",
+  "commit": "ee75f2d6540fde67054f6d06ef2d732f4e42c6f4",
+  "copied_files": {
+    "main.py": "battle/daichi.py",
+    "common.py": "solo/common.py",
+    "LICENSE": "solo/LICENSE"
+  },
+  "adaptations": [
+    "Bundle the original helper in duel/common.py and use a relative import.",
+    "Expose choose_move as move without changing the decision logic.",
+    "Add info/start/end handlers and python -m duel.main entry point using the existing server.py."
+  ]
+}
