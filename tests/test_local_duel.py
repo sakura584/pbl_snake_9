@@ -25,6 +25,8 @@ from server import create_app
 def state():
     me = dict(id="a", health=80, length=3, body=[dict(x=1, y=1), dict(x=1, y=0), dict(x=0, y=0)])
     other = dict(id="b", health=80, length=3, body=[dict(x=3, y=3), dict(x=3, y=4), dict(x=4, y=4)])
+    for snake in (me, other):
+        snake["head"] = snake["body"][0]
     return dict(turn=4, game={"id": "test"}, you=me,
                 board=dict(width=11, height=11, snakes=[me, other], food=[dict(x=7, y=7)], hazards=[]))
 
@@ -206,12 +208,18 @@ class ProcessTests(unittest.TestCase):
             second = free_port()
         with temporary_directory() as temp:
             directory = Path(temp) / "match"
-            result, replay = run_match(resolve_cli(), "random", 42, directory, first, second)
+            # Both roles use the same orange strategy; the runner must still
+            # give them different colors in the actual saved game state.
+            result, replay = run_match(resolve_cli(), "champion", 42, directory, first, second,
+                                       champion_root=ROOT)
             self.assertEqual(result["status"], "completed", result["error"])
             self.assertIn(result["outcome"], ("win", "loss", "draw"))
             start = next(e["state"] for e in replay["records"]["development"] if e["event"] == "start")
             self.assertEqual((start["board"]["width"], start["board"]["height"]), (11, 11))
             self.assertEqual(len(start["board"]["snakes"]), 2)
+            colors = {snake["name"]: snake["customizations"]["color"]
+                      for snake in start["board"]["snakes"]}
+            self.assertEqual(colors, {"development": "#38bdf8", "opponent": "#fb923c"})
             self.assertEqual(start["game"]["timeout"], 500)
             self.assertEqual(start["game"]["ruleset"]["name"], "standard")
             self.assertEqual(len(replay["endings"]), 2)

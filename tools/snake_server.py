@@ -91,8 +91,8 @@ def main():
 
     def info():
         value = getattr(snake, "info", lambda: {})()
-        return {"apiversion": "1", "color": os.environ.get("SNAKE_COLOR", "#38bdf8"),
-                "head": "default", "tail": "default", **value,
+        return {"apiversion": "1", "head": "default", "tail": "default", **value,
+                "color": os.environ.get("SNAKE_COLOR", value.get("color", "#38bdf8")),
                 "runner_token": os.environ["RUNNER_TOKEN"]}
 
     def callback(event):
