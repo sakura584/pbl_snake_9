@@ -1,1 +1,1 @@
-"""Team Duel snake adopted from Daichi's PR #6."""
+"""Development Duel snake. Edit main.py to develop your strategy."""

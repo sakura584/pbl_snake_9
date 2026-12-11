@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Battlesnake — Local Duel</title>
+<style>
+:root{color-scheme:dark;font:15px system-ui,sans-serif;background:#0b1220;color:#e2e8f0}*{box-sizing:border-box}body{max-width:1200px;margin:0 auto;padding:28px}h1{font-size:28px;margin:0}h2{font-size:18px}p{color:#a8b8cb;line-height:1.65}header{border-bottom:1px solid #29364a;padding-bottom:20px}.tag{color:#38bdf8;font-size:12px;letter-spacing:2px}.cards{display:flex;gap:12px;flex-wrap:wrap;margin:20px 0}.card,section{background:#111e30;border:1px solid #29364a;border-radius:12px;padding:18px}.card{flex:1;min-width:140px}.card strong{display:block;font-size:26px;margin-top:8px}.muted{color:#a8b8cb}.layout{display:grid;grid-template-columns:minmax(260px,1fr) minmax(300px,1.4fr);gap:18px}section{min-width:0}canvas{display:block;width:100%;max-width:570px;margin:auto;background:#0b1220;border-radius:8px}button,select{background:#1c3049;color:#e2e8f0;border:1px solid #425977;border-radius:6px;padding:8px;cursor:pointer}button:hover{border-color:#38bdf8}button:disabled{opacity:.4;cursor:default}input[type=range]{width:100%;accent-color:#38bdf8}.controls{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:9px 5px;text-align:left;border-bottom:1px solid #29364a}tr[data-index]{cursor:pointer}tr.selected{background:#244360}tbody tr:hover{background:#1c3049}.scroll{max-height:460px;overflow:auto}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}#turn{font-size:19px}#detail{line-height:1.8}.blue{color:#38bdf8}.orange{color:#fb923c}a{color:#7dd3fc}#warning{color:#fda4af}.legend{font-size:13px}@media(max-width:760px){body{padding:14px}.layout{grid-template-columns:1fr}}
+</style>
+<header><div class="tag">LOCAL EVALUATION / DUEL</div><h1>Battlesnake 対戦レポート</h1><p>11 × 11 · 1対1 · 応答制限500ms · 保存済みリプレイ</p></header>
+<div class="cards" id="cards"></div>
+<div class="layout"><section><h2>試合一覧</h2><p>試合を選ぶと終了盤面を表示します。</p><div class="scroll"><table><thead><tr><th>試合</th><th>Seed</th><th>結果</th><th>Turn</th></tr></thead><tbody id="games"></tbody></table></div><h2>生存・終了ターンの統計</h2><pre id="stats"></pre><p>勝敗率・ターン統計は正常終了した試合のみ。ターンはCLIの終了盤面の番号です。Duelでは原則、どちらかが死亡した時点で終了します。</p></section>
+<section><div class="controls"><button id="first">最初</button><button id="previous">← 前</button><button id="play">▶ 再生</button><button id="next">次 →</button><button id="death">死亡直前</button><button id="last">最後</button><select id="speed" aria-label="再生速度"><option value="250">4 turn/s</option><option value="100">10 turn/s</option><option value="500">2 turn/s</option></select></div>
+<input id="slider" type="range" min="0" max="0" value="0" aria-label="ターン"><p id="turn">試合を読み込んでいます…</p><canvas id="board" width="650" height="650" aria-label="Battlesnake盤面"></canvas><p class="legend"><span class="blue">■ 開発中Snake</span>　<span class="orange">■ 対戦相手</span>　🔴 餌<br>赤枠の頭・薄い体：最終API記録の死亡位置（盤外も表示）</p><div id="detail"></div><p id="warning"></p><details><summary>このターンのAPI状態</summary><pre id="state"></pre></details><p id="links"></p></section></div>
+<details style="margin-top:20px"><summary>実行条件・バージョン</summary><pre id="metadata"></pre></details>
+<script>
+'use strict';
+let report, replay, selected=0, frameIndex=0, timer=null;
+const $=id=>document.getElementById(id);
+const labels={win:'勝利',loss:'敗北',draw:'引き分け'};
+function loadSummary(data){
+ report=data; const s=data.summary;
+ [['正常終了',`${s.completed} / ${s.requested}`],['勝率',s.win_rate===null?'—':`${(s.win_rate*100).toFixed(1)}%`],['引き分け',s.outcomes.draw||0],['実行エラー',s.errors]].forEach(([name,value])=>{const c=document.createElement('div');c.className='card';c.textContent=name;const b=document.createElement('strong');b.textContent=value;c.append(b);$('cards').append(c)});
+ $('games').replaceChildren();data.results.forEach((r,i)=>{const row=document.createElement('tr');row.dataset.index=i;[i+1,r.seed,r.status==='completed'?labels[r.outcome]:'エラー',r.turns??'—'].forEach(v=>{const td=document.createElement('td');td.textContent=v;row.append(td)});row.onclick=()=>choose(i);$('games').append(row)});
+ const t=s.turns;$('stats').textContent=t?`n=${t.n}\n平均 ${t.mean.toFixed(2)} / 中央値 ${t.median.toFixed(2)}\n最小 ${t.min} / 最大 ${t.max}\n標準偏差（母） ${t.std_population.toFixed(2)}\n標準偏差（標本） ${t.std_sample===null?'—':t.std_sample.toFixed(2)}\np25 ${t.p25.toFixed(2)} / p75 ${t.p75.toFixed(2)}\np95 ${t.p95.toFixed(2)} / p99 ${t.p99.toFixed(2)}`:'正常終了した試合はありません';
+ $('metadata').textContent=JSON.stringify(data.metadata,null,2);
+ const loss=data.results.findIndex(r=>r.outcome==='loss');if(data.results.length)choose(loss<0?0:loss);else $('turn').textContent='記録済みの試合はありません';
+}
+function pause(){clearInterval(timer);timer=null;$('play').textContent='▶ 再生'}
+function choose(index){pause();selected=index;document.querySelectorAll('tr[data-index]').forEach(row=>row.classList.toggle('selected',Number(row.dataset.index)===index));const script=document.createElement('script');script.src=`${report.results[index].directory}/replay.js`;script.onerror=()=>{$('warning').textContent='リプレイを読み込めません。フォルダ全体が保存されているか確認してください。'};script.onload=()=>script.remove();document.body.append(script)}
+function loadReplay(data){if(data.result.directory!==report.results[selected].directory)return;replay=data;$('slider').max=Math.max(0,data.frames.length-1);seek(data.frames.length-1)}
+function seek(index){if(!replay)return;frameIndex=Math.max(0,Math.min(index,replay.frames.length-1));$('slider').value=frameIndex;render()}
+function render(){
+ const f=replay.frames[frameIndex];$('warning').textContent=replay.result.error||'';['first','previous','play','next','death','last','slider'].forEach(id=>$(id).disabled=!f);
+ const ctx=$('board').getContext('2d');ctx.clearRect(0,0,650,650);
+ if(!f){$('turn').textContent='盤面の記録なし';$('detail').textContent='ログを確認してください';$('state').textContent='';return}
+ $('turn').textContent=`試合 ${selected+1} · Seed ${replay.result.seed} · Turn ${f.turn} / ${replay.frames.at(-1).turn}`;
+ const b=f.board,cell=650/(Math.max(b.width,b.height)+2),px=x=>(x+1)*cell,py=y=>(b.height-y)*cell;
+ for(let x=0;x<b.width;x++)for(let y=0;y<b.height;y++){ctx.fillStyle=(x+y)%2?'#17283e':'#1b3048';ctx.fillRect(px(x)+1,py(y)+1,cell-2,cell-2)}
+ const block=(p,color,inset=4)=>{ctx.fillStyle=color;ctx.fillRect(px(p.x)+inset,py(p.y)+inset,cell-inset*2,cell-inset*2)};
+ (b.hazards||[]).forEach(p=>block(p,'#7f1d1d',1));b.food.forEach(p=>{ctx.fillStyle='#fb7185';ctx.beginPath();ctx.arc(px(p.x)+cell/2,py(p.y)+cell/2,cell*.18,0,Math.PI*2);ctx.fill()});
+ const roleIds={};Object.entries(replay.records).forEach(([role,entries])=>{const entry=entries.find(e=>e.state.you);if(entry)roleIds[entry.state.you.id]=role});
+ const snakes=[...b.snakes];const deadIds=new Set();if(frameIndex===replay.frames.length-1)replay.endings.forEach(e=>{if(!snakes.some(s=>s.id===e.you.id)){snakes.push(e.you);deadIds.add(e.you.id)}});
+ snakes.forEach(s=>{const dead=deadIds.has(s.id);ctx.globalAlpha=dead?.45:1;[...s.body].reverse().forEach(p=>block(p,roleIds[s.id]==='development'?'#38bdf8':'#fb923c'));ctx.globalAlpha=1;const h=s.body[0];if(!h)return;block(h,dead?'#f43f5e':roleIds[s.id]==='development'?'#bae6fd':'#fed7aa',7);ctx.fillStyle='#0b1220';ctx.font=`bold ${Math.round(cell*.35)}px system-ui`;ctx.textAlign='center';ctx.fillText(dead?'×':'●',px(h.x)+cell/2,py(h.y)+cell*.65)});
+ $('detail').replaceChildren();snakes.forEach(s=>{const p=document.createElement('div');const role=roleIds[s.id];p.className=role==='development'?'blue':'orange';const rec=(replay.records[role]||[]).find(e=>e.event==='move'&&e.state.turn===f.turn);p.textContent=`${role==='development'?'開発中':'対戦相手'} · 体力 ${s.health} · 体長 ${s.length}${deadIds.has(s.id)?' · 死亡':''}${rec?` · 選択 ${rec.response?.move||'エラー'} (${rec.elapsed_ms.toFixed(2)} ms)`:''}`;$('detail').append(p)});
+ $('state').textContent=JSON.stringify(f,null,2);$('links').replaceChildren();['cli.log','cli.jsonl','development.log','opponent.log','result.json'].forEach(file=>{const a=document.createElement('a');a.href=`${replay.result.directory}/${file}`;a.textContent=file;a.style.marginRight='12px';$('links').append(a)});
+}
+$('slider').oninput=()=>{pause();seek(Number($('slider').value))};$('first').onclick=()=>{pause();seek(0)};$('previous').onclick=()=>{pause();seek(frameIndex-1)};$('next').onclick=()=>{pause();seek(frameIndex+1)};$('last').onclick=()=>{pause();seek(replay.frames.length-1)};$('death').onclick=()=>{pause();seek(replay.frames.length-2)};
+$('play').onclick=()=>{if(timer){pause();return}if(frameIndex===replay.frames.length-1)seek(0);$('play').textContent='⏸ 停止';timer=setInterval(()=>{if(frameIndex>=replay.frames.length-1)pause();else seek(frameIndex+1)},Number($('speed').value))};
+document.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)&&e.target.tagName!=='INPUT'){e.preventDefault();pause();seek(frameIndex+(e.key==='ArrowRight'?1:-1))}});
+</script><script src="summary.js"></script>
+</html>

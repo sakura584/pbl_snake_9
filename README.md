@@ -1,4 +1,96 @@
-# Battlesnake Python Starter Project
+# Battlesnake ローカルDuelテスト
+
+**初めて使う方は [セットアップ・使い方ガイド](docs/setup-and-usage.md) を参照してください。**
+Windowsでの初回準備、普段の対戦、100試合の集計、死亡直前の確認、エラー対処を順番に説明しています。
+
+Soloのコードは `solo/`、Duelで開発するコードは `duel/main.py` です。
+Dockerや追加ターミナルは不要です。Python 3.10〜3.13を使用してください
+（動作確認：Windows / Python 3.13.2 / Flask 2.3.2）。
+
+## 最初のセットアップ
+
+リポジトリのルートで実行します。Windowsでは同梱の `battlesnake.exe` を使用します。
+
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+```
+
+PowerShellで仮想環境の有効化が制限される場合、設定変更は不要です。
+以後の `python` を `.venv\Scripts\python.exe` に読み替えて実行できます。
+`python` が見つからず `py` が使用できる環境では、最初のコマンドを `py -m venv .venv` にします。
+
+macOS / Linuxでは `source .venv/bin/activate` で有効化してください。
+対応OS・CPUの[公式CLI](https://github.com/BattlesnakeOfficial/rules/releases)を
+`battlesnake` という名前でルートに配置し、`chmod +x battlesnake` を実行します。
+PATH上のCLI、または `--cli PATH` でも指定できます。Windows用exeは他OSでは使用しません。
+
+## 開発中のSnakeとリモートmainを100試合比較する
+
+```powershell
+python duel.py
+python duel.py --games 1
+python duel.py --no-browser
+python duel.py --list
+python duel.py --help
+```
+
+開発側は **未コミットの編集を含む現在の `duel/`**、Championは **実行開始時に取得するリモート `origin/main`** です。
+両方を別フォルダに固定し、11×11・1対1・standardルール・500msで標準100試合を実行します。
+ブランチ切り替え、作業ファイルの上書き、手動のChampion更新は不要です。
+取得失敗時は中止し、古いmainへ自動的に切り替えません。毎回の取得にはネットワーク接続とGitが必要です。
+
+対戦後はブラウザに試合一覧を開きます。敗戦の「公式で死亡直前を見る」を押すと、
+**その試合の保存盤面**を [公式ビューアー](https://board.battlesnake.com/) で再生します。
+戦略を再実行するものではありません。確認後にターミナルでCtrl+Cを押すと再生サーバーを終了します。
+`--no-browser` は集計と保存後に終了し、後から以下で再生できます。
+
+```powershell
+python replay.py results/日時
+python replay.py results/日時/game-001
+```
+
+結果は毎回新しい `results/日時/` に保存されます。
+
+- `index.html`：試合を選択し、終了盤面・死亡直前・前後のターンを確認。矢印キー、スライダー、再生にも対応。
+- `results.csv`：各試合のSeed、勝敗、終了ターン、エラー。
+- `summary.json`：勝率、引き分け率、平均・中央値・最小・最大・標準偏差・分位点と実行条件。
+- `game-001/` など：CLIの元データ、HTTP記録、各サーバーのログ、個別結果。
+- `game-001/official.json`：公式ビューアーへの再送用データ。実際の死亡位置も含む。
+- `champion-source/`：実行時のmain全体。`summary.json` にコミットを記録。
+- `development-source/`：未コミットのファイルも含む開発側の固定コピー。
+
+`index.html` は後からダブルクリックで開けます。共有する場合は日時フォルダ全体を渡してください。
+ローカルHTMLはオフラインで確認可能です。公式ビューアーを使う間はネット接続とローカル再生サーバーの起動が必要です。
+公式画面を再読み込みしても、再生サーバーの起動中は同じ記録を再送できます。結果はGitの追跡対象外です。
+死因コードは元のAPI記録に含まれないため、公式画面では `unknown` と表示し、盤面・体力・手の記録で確認します。
+エンジン判定の死因を今後保存するための [CLI保存処理の拡張・実装手順書](docs/cli-death-export-implementation.md) を用意しています（拡張は未実装）。
+
+旧 `opponents/champion/` の固定コピーは今回のChampionには使用しません。
+統計の定義、エラー対処、ソースの分離方法は
+[ローカルDuelの詳細](docs/local-duel.md)と[対戦相手の出典・管理](opponents/README.md)を参照してください。
+
+## 開発対象とテスト
+
+`duel/main.py` の `move(game_state)` を編集します。`solo/` や `opponents/` の変更は不要です。
+
+```powershell
+python -m unittest discover -s tests -v
+```
+
+Soloの従来の起動方法も継続して使えます。
+
+```powershell
+python -m solo.main
+python -m solo.cmd
+```
+
+`solo.cmd` は従来のSolo用100試合スクリプトです。Duelの100試合は `duel.py --games 100` を使用します。
+
+---
+
+# Original Python Starter documentation
 
 ## Duel Snake（Daichi版）
 
