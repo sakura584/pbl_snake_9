@@ -37,12 +37,15 @@ def read_records(path):
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
 
 
-def run_match(cli, opponent, seed, directory, port=8000, opponent_port=8001, game_timeout=120):
+def run_match(cli, opponent, seed, directory, port=8000, opponent_port=8001, game_timeout=120,
+              champion_root=None, development_root=None):
     """Save raw artifacts and return (result, replay). Errors never become wins/losses."""
     directory = Path(directory).resolve()
     directory.mkdir(parents=True, exist_ok=False)
     result = dict(seed=seed, opponent=opponent, status="error", outcome=None, turns=None,
                   error=None, directory=directory.name)
+    if opponent == 'champion' and champion_root is None:
+        raise ValueError('Champion must be a pinned remote-main snapshot; run duel.py to fetch it.')
     if port == opponent_port:
         raise ValueError("The two server ports must differ.")
     check_port(port)
@@ -57,12 +60,14 @@ def run_match(cli, opponent, seed, directory, port=8000, opponent_port=8001, gam
     started = time.perf_counter()
     try:
         with ExitStack() as stack:
-            for role, module, server_port, color in (
-                ("development", "duel.main", port, "#38bdf8"),
-                ("opponent", OPPONENTS[opponent], opponent_port, "#fb923c"),
+            for role, module, server_port, color, source_root in (
+                ("development", "duel.main", port, "#38bdf8", development_root),
+                ("opponent", "duel.main" if champion_root else OPPONENTS[opponent],
+                 opponent_port, "#fb923c", champion_root),
             ):
+                options = {"source_root": source_root} if source_root else {}
                 stack.enter_context(snake_server(module, server_port, directory / f"{role}.log",
-                                                directory / f"{role}.jsonl", seed, color))
+                                                directory / f"{role}.jsonl", seed, color, **options))
             with (directory / "cli.log").open("w", encoding="utf-8") as log:
                 options = ({"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt"
                            else {"start_new_session": True})
@@ -107,5 +112,10 @@ def run_match(cli, opponent, seed, directory, port=8000, opponent_port=8001, gam
     if result["status"] == "completed" and len(endings) != 2:
         result.update(status="error", outcome=None, error="Missing /end recording; inspect server logs")
     replay = dict(result=result, frames=frames, records=records, endings=endings)
+    (directory / "replay.json").write_text(json.dumps(replay, ensure_ascii=False), encoding="utf-8")
+    if result['status'] == 'completed':
+        from .official_board import convert_replay
+        board = convert_replay(replay)
+        (directory / 'official.json').write_text(json.dumps(board, ensure_ascii=False), encoding='utf-8')
     (directory / "result.json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
     return result, replay

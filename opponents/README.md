@@ -1,4 +1,9 @@
-# 評価Bot・Championの管理と出典
+# 旧固定Bot・旧Championと出典の記録
+
+現在のローカル比較では **Champion＝実行開始時に取得する `origin/main`** です。
+ここにある固定Botと `opponents/champion/` は現在の利用者向けCLIからは使用しません。
+既存の互換テストと出典の記録として残しています。
+実行・再生方法は[セットアップガイド](../docs/setup-and-usage.md)を参照してください。
 
 ## 実装済み
 
@@ -8,27 +13,13 @@
 |champion|`champion/main.py`。Flood Fill領域評価と危険な頭部衝突の回避、同点なら餌の近さを評価|今回の `duel/main.py` 初期実装の独立コピー。ルートのAGPL-3.0に従う|暫定baseline-v1。最良の選定を代行するものではない。開発ファイルをimportしない|
 
 開発Snakeと評価Botはコードを共有しません。固定Botを変更する場合は評価基準の変更として扱ってください。
-Championはチームの決定で更新します。
+現在のChampionはmain更新後、次回 `python duel.py` 実行時に自動取得します。
 
-## Championの更新
+## 手動Champion更新の廃止
 
-チームで採用した実装を `duel/main.py` に置き、リポジトリのルートで実行します。
-
-```powershell
-python -m tools.update_champion --label week-02
-python duel.py --opponent champion
-```
-
-この操作は `opponents/champion/main.py` と `version.json` を更新し、`duel/main.py` は変更しません。
-`version.json` にラベル、元のGit HEAD、実際のファイルのSHA-256を記録します。
-作業ツリーに未コミットの変更があれば、それも含めた内容をコピーするため、正確な比較にはSHA-256を使用します。
-チームの通常のレビュー手順で `opponents/champion/` をGitへ登録・共有してください。
-このツールはコミット・Push・ブランチ切り替えを行いません。
-
-初期の更新ツールは自己完結した `main.py` 用です。
-戦略を複数ファイルに分割した場合は、補助モジュールもChampion側へ独立コピーし、相対importを修正し、
-バージョン情報を更新してください。可変の `duel/` や `solo/` へのimportは比較対象の固定を壊すため、更新ツールで拒否します。
-実行時にも `main.py` と記録したハッシュの一致を確認します。
+以前の手動更新ツールは廃止しました。実行すると新しい手順を案内し、ファイルを書き換えずに終了します。
+現在はmainの補助コードを含むリポジトリ全体を固定し、開発側とは別のプロセスで実行します。
+固定したコミットとファイルハッシュは各バッチの `summary.json` に保存します。
 
 ## 既存Botの調査（2026-12-04）
 

@@ -1,4 +1,5 @@
 import copy
+from contextlib import contextmanager
 import http.client
 import json
 import os
@@ -6,6 +7,7 @@ from pathlib import Path
 import socket
 import subprocess
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 from werkzeug.test import Client
@@ -31,6 +33,23 @@ def free_port():
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         return sock.getsockname()[1]
+
+
+@contextmanager
+def temporary_directory():
+    directory = tempfile.TemporaryDirectory()
+    try:
+        yield directory.name
+    finally:
+        deadline = time.monotonic() + 2
+        while True:
+            try:
+                directory.cleanup()
+                break
+            except PermissionError:
+                if time.monotonic() >= deadline:
+                    raise
+                time.sleep(.05)
 
 
 class StrategyTests(unittest.TestCase):
@@ -59,7 +78,7 @@ class StrategyTests(unittest.TestCase):
         value["board"].update(width=1, height=1)
         self.assertIn(random_move(value)["move"], ("up", "down", "left", "right"))
 
-    def test_champion_is_frozen(self):
+    def test_legacy_champion_fixture_is_unchanged(self):
         metadata = json.loads((ROOT / "opponents/champion/version.json").read_text(encoding="utf-8"))
         self.assertEqual(metadata["sha256"], sha256(ROOT / "opponents/champion/main.py"))
 
@@ -84,7 +103,7 @@ class ReportTests(unittest.TestCase):
         self.assertIsNone(summarize([], 100)["win_rate"])
 
     def test_script_payload_cannot_close_script(self):
-        with tempfile.TemporaryDirectory() as temp:
+        with temporary_directory() as temp:
             path = Path(temp) / "replay.js"
             write_script(path, "loadReplay", {"text": "</script>\u2028"})
             self.assertNotIn("</script>", path.read_text(encoding="utf-8"))
@@ -103,7 +122,7 @@ class ProcessTests(unittest.TestCase):
 
     def test_http_connection_is_actually_reused(self):
         port = free_port()
-        with tempfile.TemporaryDirectory() as temp:
+        with temporary_directory() as temp:
             directory = Path(temp)
             with snake_server("opponents.random_bot", port, directory / "log", directory / "record", 1, "#888888"):
                 connection = http.client.HTTPConnection("127.0.0.1", port, timeout=2)
@@ -142,7 +161,7 @@ class ProcessTests(unittest.TestCase):
         first, second = free_port(), free_port()
         while first == second:
             second = free_port()
-        with tempfile.TemporaryDirectory() as temp:
+        with temporary_directory() as temp:
             with patch("tools.match_runner.subprocess.Popen", side_effect=launch):
                 with self.assertRaises(KeyboardInterrupt):
                     run_match(cli, "random", 42, Path(temp) / "match", first, second)
@@ -164,7 +183,7 @@ class ProcessTests(unittest.TestCase):
 
     def test_failed_server_is_stopped(self):
         port = free_port()
-        with tempfile.TemporaryDirectory() as temp:
+        with temporary_directory() as temp:
             directory = Path(temp)
             with self.assertRaisesRegex(RuntimeError, "exited"):
                 with snake_server("not_a_real_snake_module", port, directory / "server.log", directory / "records.jsonl", 1, "#888888"):
@@ -173,7 +192,7 @@ class ProcessTests(unittest.TestCase):
 
     def test_keyboard_interrupt_stops_server(self):
         port = free_port()
-        with tempfile.TemporaryDirectory() as temp:
+        with temporary_directory() as temp:
             directory = Path(temp)
             with self.assertRaises(KeyboardInterrupt):
                 with snake_server("opponents.random_bot", port, directory / "server.log", directory / "records.jsonl", 1, "#888888") as process:
@@ -185,7 +204,7 @@ class ProcessTests(unittest.TestCase):
         first, second = free_port(), free_port()
         while first == second:
             second = free_port()
-        with tempfile.TemporaryDirectory() as temp:
+        with temporary_directory() as temp:
             directory = Path(temp) / "match"
             result, replay = run_match(resolve_cli(), "random", 42, directory, first, second)
             self.assertEqual(result["status"], "completed", result["error"])
@@ -204,7 +223,7 @@ class ProcessTests(unittest.TestCase):
         first, second = free_port(), free_port()
         while first == second:
             second = free_port()
-        with tempfile.TemporaryDirectory() as temp:
+        with temporary_directory() as temp:
             result, _ = run_match(resolve_cli(), "random", 42, Path(temp) / "match", first, second, .001)
             self.assertEqual(result["status"], "error")
             self.assertIsNone(result["outcome"])

@@ -26,20 +26,30 @@ macOS / Linuxでは `source .venv/bin/activate` で有効化してください�
 `battlesnake` という名前でルートに配置し、`chmod +x battlesnake` を実行します。
 PATH上のCLI、または `--cli PATH` でも指定できます。Windows用exeは他OSでは使用しません。
 
-## 対戦と100試合テスト
+## 開発中のSnakeとリモートmainを100試合比較する
 
 ```powershell
-python duel.py --opponent random
-python duel.py --opponent champion
-python duel.py --opponent random --games 100
-python duel.py --opponent random --games 100 --no-browser
+python duel.py
+python duel.py --games 1
+python duel.py --no-browser
 python duel.py --list
 python duel.py --help
 ```
 
-11×11・1対1・standardルール・応答制限500msで、2体のサーバーを自動起動します。
-対戦後はサーバーを停止し、集計と保存済みリプレイをブラウザに表示します。
-ライブ配信ではなく、終了後に確認するリプレイです。`--no-browser` は自動表示だけを省略します。
+開発側は **未コミットの編集を含む現在の `duel/`**、Championは **実行開始時に取得するリモート `origin/main`** です。
+両方を別フォルダに固定し、11×11・1対1・standardルール・500msで標準100試合を実行します。
+ブランチ切り替え、作業ファイルの上書き、手動のChampion更新は不要です。
+取得失敗時は中止し、古いmainへ自動的に切り替えません。毎回の取得にはネットワーク接続とGitが必要です。
+
+対戦後はブラウザに試合一覧を開きます。敗戦の「公式で死亡直前を見る」を押すと、
+**その試合の保存盤面**を [公式ビューアー](https://board.battlesnake.com/) で再生します。
+戦略を再実行するものではありません。確認後にターミナルでCtrl+Cを押すと再生サーバーを終了します。
+`--no-browser` は集計と保存後に終了し、後から以下で再生できます。
+
+```powershell
+python replay.py results/日時
+python replay.py results/日時/game-001
+```
 
 結果は毎回新しい `results/日時/` に保存されます。
 
@@ -47,12 +57,18 @@ python duel.py --help
 - `results.csv`：各試合のSeed、勝敗、終了ターン、エラー。
 - `summary.json`：勝率、引き分け率、平均・中央値・最小・最大・標準偏差・分位点と実行条件。
 - `game-001/` など：CLIの元データ、HTTP記録、各サーバーのログ、個別結果。
+- `game-001/official.json`：公式ビューアーへの再送用データ。実際の死亡位置も含む。
+- `champion-source/`：実行時のmain全体。`summary.json` にコミットを記録。
+- `development-source/`：未コミットのファイルも含む開発側の固定コピー。
 
 `index.html` は後からダブルクリックで開けます。共有する場合は日時フォルダ全体を渡してください。
-ブラウザ確認にインターネットや継続稼働するサーバーは不要です。結果はGitの追跡対象外です。
+ローカルHTMLはオフラインで確認可能です。公式ビューアーを使う間はネット接続とローカル再生サーバーの起動が必要です。
+公式画面を再読み込みしても、再生サーバーの起動中は同じ記録を再送できます。結果はGitの追跡対象外です。
+死因コードは元のAPI記録に含まれないため、公式画面では `unknown` と表示し、盤面・体力・手の記録で確認します。
+エンジン判定の死因を今後保存するための [CLI保存処理の拡張・実装手順書](docs/cli-death-export-implementation.md) を用意しています（拡張は未実装）。
 
-Championは現在、初期Duel実装をコピーした**チーム未選定の暫定版**です。
-更新方法、統計の定義、エラー対処、Botの追加方法は
+旧 `opponents/champion/` の固定コピーは今回のChampionには使用しません。
+統計の定義、エラー対処、ソースの分離方法は
 [ローカルDuelの詳細](docs/local-duel.md)と[対戦相手の出典・管理](opponents/README.md)を参照してください。
 
 ## 開発対象とテスト

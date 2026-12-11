@@ -1,316 +1,168 @@
-# ローカルDuel：セットアップと使い方
+# 開発中のSnake 対 リモートmain：セットアップと使い方
 
-各メンバーのPCで、開発中のSnakeを評価用Botと対戦させるためのガイドです。
-初回だけPythonの環境を準備すれば、以後は1コマンドで対戦や100試合テストを実行できます。
-Docker、複数のターミナル、対戦サイトへの登録は不要です。
+開発中の未コミットコードと、その時点のリモートmainを比較します。
+標準100試合を実行して勝率を出し、負けたその試合を公式ビューアーで再生できます。
+固定Botと学内対戦サーバー、GitHub Actionsは今回の対象ではありません。
 
-## 目次
+## 1. 初回セットアップ
 
-1. [準備するもの](#1-準備するもの)
-2. [初回セットアップ：Windows](#2-初回セットアップwindows)
-3. [普段の使い方](#3-普段の使い方)
-4. [100試合のテストと統計](#4-100試合のテストと統計)
-5. [死亡時の状況をブラウザで確認する](#5-死亡時の状況をブラウザで確認する)
-6. [アルゴリズムを変更して比較する](#6-アルゴリズムを変更して比較する)
-7. [Championを更新する：チームで採用したときだけ](#7-championを更新するチームで採用したときだけ)
-8. [よくある問題](#8-よくある問題)
-9. [macOS・Linuxでのセットアップ](#9-macoslinuxでのセットアップ)
-10. [コマンド一覧](#10-コマンド一覧)
-
-## 1. 準備するもの
-
-- クローン済みのこのリポジトリ。
-- Python。動作確認済みのバージョンは **3.13.2** です。
-- ブラウザ。保存したリプレイを見るために使います。
-
-Windowsではリポジトリ内の `battlesnake.exe` を使用します。
-初回のPythonパッケージのインストールにはインターネット接続が必要です。
-セットアップ後の対戦とリプレイ確認はローカルで実行できます。
-
-このガイドのコマンドは、**リポジトリのルート**で実行してください。
-`README.md`、`duel.py`、`requirements.txt`、`solo/` があるフォルダです。
-VS Codeでは、このフォルダを開いて「ターミナル」→「新しいターミナル」を選ぶと進めやすくなります。
-
-## 2. 初回セットアップ：Windows
-
-PowerShellを使用します。
-
-### 2.1 Pythonと作業フォルダを確認する
+Windows / Python 3.13.2で確認しています。Python、Git、クローン済みリポジトリを用意してください。
+以下はすべて `duel.py` と `requirements.txt` があるルートで実行します。
 
 ```powershell
 python --version
-Get-Location
-Get-Item duel.py, requirements.txt, battlesnake.exe
-```
-
-Pythonのバージョンと3つのファイルが表示されれば次へ進めます。
-ファイルが見つからない場合は、リポジトリのルートへ移動してください。
-`python` が見つからず `py --version` が動く場合は、次の仮想環境の作成に `py` を使えます。
-
-### 2.2 仮想環境を作り、依存パッケージを入れる
-
-```powershell
+git --version
 python -m venv .venv
 .venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-`py` を使う場合、最初の行だけ `py -m venv .venv` に置き換えます。
-`.venv` は、このプロジェクト専用のPython環境を保存するフォルダです。
-作成済みなら、毎回作り直す必要はありません。
+`python` が見つからず `py` が使える場合は、仮想環境の作成を `py -m venv .venv` にします。
+Windowsでは同梱の `battlesnake.exe` を使用します。
 
-### 2.3 動作確認として1試合実行する
-
-```powershell
-.venv\Scripts\python.exe duel.py --opponent random
-```
-
-次の処理が自動で行われます。
-
-1. 開発中SnakeとRandom BotのHTTPサーバーを起動する。
-2. 起動確認後、Battlesnake CLIで対戦する。
-3. 勝敗・統計・盤面の記録を保存する。
-4. 起動したプロセスを終了し、ブラウザでレポートを開く。
-
-対戦条件は **11×11・1対1・standardルール・応答制限500ms** です。
-ブラウザには対戦終了後のリプレイが表示されます。ライブ表示ではありません。
-
-## 3. 普段の使い方
-
-新しいターミナルを開いたら、リポジトリのルートで仮想環境を有効化します。
+以後は `.venv\Scripts\python.exe` を使えば、PowerShellの実行ポリシーを変更する必要はありません。
+次のコマンドで仮想環境を有効化できる場合は、以後のコマンドを短い `python` で実行できます。
 
 ```powershell
 .venv\Scripts\Activate.ps1
 ```
 
-有効化後は、短い `python` コマンドで操作できます。
+macOS/Linuxでは `python3 -m venv .venv`、`source .venv/bin/activate` で準備します。
+対応OS/CPUの[公式CLI](https://github.com/BattlesnakeOfficial/rules/releases)を `battlesnake` としてルートに配置し、
+`chmod +x battlesnake` を実行してください。PATH上、または `--cli PATH` のCLIも使用できます。
+Windows以外の実機検証は未実施です。
+
+## 2. 普段は1コマンド
 
 ```powershell
-# Random Botと1試合
-python duel.py --opponent random
-
-# Championと1試合
-python duel.py --opponent champion
-
-# 利用可能な対戦相手
-python duel.py --list
+python duel.py
 ```
 
-現在使える対戦相手は `random` と `champion` です。
-Championは初期Duel実装の独立コピーで、チームが最良と選定したSnakeではない暫定版です。
-`survival`、`food_hunter`、`territory`、`aggressive` は未実装です。
-
-仮想環境の有効化が制限される場合は、以後の `python` を
-`.venv\Scripts\python.exe` に置き換えてください。PowerShellの設定変更は不要です。
-
-対戦のために `python -m solo.main` などのサーバーを手動で起動する必要はありません。
-途中で止める場合は、実行中のターミナルで **Ctrl+C** を押します。
-起動したプロセスを終了し、完了済み試合の結果を保存します。
-
-## 4. 100試合のテストと統計
+仮想環境を有効化していない場合はこちらです。
 
 ```powershell
-python duel.py --opponent random --games 100
+.venv\Scripts\python.exe duel.py
 ```
 
-Championとの比較も同じ形式です。
+自動で以下を行います。
+
+1. `origin/main` をfetchし、コミットを固定する。
+2. 現在の `duel/` を未コミットの編集・新規補助ファイルも含めて別フォルダに固定する。
+3. 開発版とChampionのHTTPサーバーを自動起動し、100試合を直列実行する。
+4. サーバーを終了し、CSV/JSONと全試合の盤面・HTTP記録を保存する。
+5. ブラウザに試合一覧を開き、公式ビューアーで再生できるようにする。
+
+手動の `git pull`、ブランチ切り替え、サーバー起動、Championのコピー操作は不要です。
+取得したmainや開発コードの固定コピーは結果フォルダ内だけに置き、作業ファイルは上書きしません。
+リモートmainは100試合の途中で更新されても、そのバッチには反映しません。
+fetchに失敗したら対戦は開始しません。古いChampionへの自動フォールバックはありません。
+
+対戦条件は11×11、1対1、standardルール、応答時間制限500msです。
+標準の100は試行数であり、エラーの分を自動で補充する動作ではありません。
+
+## 3. 試合を公式ビューアーで確認する
+
+100試合終了後、ブラウザに保存試合の一覧を表示します。
+
+1. 結果が「敗北」の試合を選ぶ。
+2. 「公式で死亡直前を見る」を押す。
+3. 公式画面のターン移動・再生・停止で、死亡場面を確認する。
+
+「最初から再生」を押すと、同じ試合を最初から再生します。
+公式画面の `development` が開発版、`opponent` が実行時のリモートmainです。
+色は各Snakeの情報設定を使用します。
+
+**再生は保存データの再送です。Snakeを再起動したり、同じSeedで再対戦したりしません。**
+後から `duel/` やリモートmainが変わっても、保存した盤面をそのまま確認できます。
+死亡したSnakeがCLIの盤面一覧から消えた後も、実際に受信した `/end` の体と体力を使って表示します。
+元データにはエンジンの死因コードがないため、死因ラベルは `unknown` です。
+推測した死因を断定せず、盤面・体力・選択した手で調べます。
+
+確認中はターミナルを開いたままにしてください。終了時に **Ctrl+C** を押すと再生サーバーを停止します。
+再生サーバーは127.0.0.1だけで待ち受けます。インターネットへ公開する操作は不要です。
+公式サイトを使うためのネット接続は必要です。対戦データを公式サービスへ永続アップロードする機能ではありません。
+
+## 4. 結果だけ保存し、後で再生する
 
 ```powershell
-python duel.py --opponent champion --games 100
+python duel.py --no-browser
 ```
 
-ブラウザを自動で開きたくない場合は、`--no-browser` を付けます。
-リプレイやCSV・JSONの保存は通常どおり行われます。
+100試合・集計・保存が終わるとコマンドが終了します。
+表示された結果フォルダを指定して、後から公式ビューアー用の一覧を開けます。
 
 ```powershell
-python duel.py --opponent random --games 100 --no-browser
+python replay.py results/20261211-110329-225613
 ```
 
-実行中は、試合番号、Seed、勝敗、終了ターンが表示されます。
-実行後は統計が表示され、`Results:` に表示されたフォルダに結果が保存されます。
-通常の保存先は `results/日時/` です。
+特定の試合を直接開く場合はこちらです。
 
-|ファイル・フォルダ|用途|
+```powershell
+python replay.py results/20261211-110329-225613/game-001
+```
+
+上記の日時フォルダ名は例です。自分の実行結果に置き換えてください。
+単独試合を指定すると、公式画面でその試合の死亡直前を開きます。
+`python replay.py 保存先 --no-browser` は再生サーバーを起動し、開くURLを表示するだけにできます。
+GitやChampionへの再接続は行わないため、再生には結果フォルダがあれば十分です。
+古いバージョンの出力には `official.json` がないため、この再生機能は今回以降の記録を対象にします。
+
+## 5. 保存ファイルと統計
+
+結果は新しい `results/日時/` に保存します。Gitには追加しません。
+
+|場所|内容|
 |---|---|
-|`index.html`|試合一覧、統計、盤面のリプレイ|
-|`results.csv`|試合ごとの勝敗、Seed、終了ターン、実行エラー。Excelなどで開ける|
-|`summary.json`|統計と実行条件、CLI・戦略のハッシュなどの情報|
-|`game-001/` など|試合ごとの元データとログ|
+|`summary.json`|統計、実行条件、Championのコミット、両側のファイルハッシュ|
+|`results.csv`|各試合のSeed、勝敗、終了ターン、エラー|
+|`index.html`|従来のオフライン用リプレイ。ダブルクリックで確認可能|
+|`champion-source/`|その実行のリモートmain全体|
+|`development-source/duel/`|その実行の未コミット開発コードも含む固定コピー|
+|`game-001/result.json`|個別結果|
+|`game-001/cli.jsonl`|CLIが書き出した元の盤面と勝敗|
+|`game-001/replay.json`|盤面と両側のHTTP記録|
+|`game-001/official.json`|公式ビューアーの形式に変換した保存盤面|
+|`game-001/development.jsonl`, `opponent.jsonl`|各ターンの受信状態、返した手、戦略関数の処理時間、例外|
+|`game-001/cli.log`, `development.log`, `opponent.log`|エラー調査用ログ|
 
-主な統計の読み方は次のとおりです。
+勝敗と勝率は開発側から見た値です。`loss` はChampionの勝利を意味します。
+勝率の分母は正常終了した試合数です。100試行中、正常94・通信異常6なら、94試合での勝率とエラー6件を表示します。
+正常試合が0なら勝率は `null` です。平均・中央値・最小・最大・標準偏差・分位点も保存します。
+`development_decision_ms` は戦略関数の処理時間で、HTTP全体の応答時間ではありません。
+詳細は[構成と統計の定義](local-duel.md)を参照してください。
 
-|項目|意味|
-|---|---|
-|`requested` / `attempted` / `completed`|指定した試合数／記録済みの試行数／正常終了数|
-|`errors`|実行エラーの試合数。勝敗の集計から除外される|
-|`win_rate` / `draw_rate`|正常終了試合に対する勝率／引き分け率。例：0.89は89%|
-|`turns.mean` / `median`|終了ターンの平均／中央値|
-|`turns.min` / `max`|終了ターンの最小／最大|
-|`std_population` / `std_sample`|母標準偏差／標本標準偏差。記録のばらつきの指標|
-|`p25` / `p75` / `p95` / `p99`|昇順に並べた記録の各分位点|
-|`development_decision_ms`|開発Snakeの戦略関数の実行時間。HTTP全体の応答時間ではない|
+## 6. 開発・比較
 
-Duelの終了ターンは、原則としてどちらかが死亡して試合が終わった時点です。
-勝ったSnakeが、その後何ターン生きられたかを計測するものではありません。
-まず `completed` と `errors` を確認してから、勝率や平均を比較してください。
-統計の厳密な定義は[構成・運用の詳細](local-duel.md#統計の定義)を参照してください。
+`duel/main.py` の `move(game_state)` と、同じ `duel/` 内の補助コードを編集します。
+補助モジュールは `from .common import ...` のように相対importしてください。
+新規ファイルもコミット前から比較に使用できます。
 
-## 5. 死亡時の状況をブラウザで確認する
-
-1. 保存先の `index.html` をダブルクリックして開く。自動表示された場合はその画面を使う。
-2. 「試合一覧」で確認する試合を選ぶ。
-3. 「最後」で終了盤面、「死亡直前」でその1つ前の盤面を表示する。
-4. 「前」「次」、左右の矢印キー、スライダーで前後の手を確認する。
-5. 「再生」で動きを連続して確認する。
-
-開発Snakeは青、対戦相手はオレンジです。
-最終盤面には死亡したSnakeの体も薄く重ね、頭を赤く表示します。盤外に出た位置も表示対象です。
-各ターンの体力、体長、記録がある場合は選んだ方向と戦略関数の実行時間を確認できます。
-「このターンのAPI状態」を開くと、元の盤面データを読めます。
-
-実行エラーの試合は画面に理由を表示します。
-盤面が記録される前に失敗した場合は、リプレイがありません。次のログを確認してください。
-
-|ファイル|確認する内容|
-|---|---|
-|`game-001/cli.log`|CLIのエラー、HTTPリクエストの失敗|
-|`game-001/development.log`|開発Snakeの起動・例外・標準出力|
-|`game-001/opponent.log`|対戦相手の起動・例外・標準出力|
-|`game-001/result.json`|その試合の結果とエラー概要|
-
-レポートを他のメンバーに渡すときは、**日時フォルダ全体**をZIPなどで共有してください。
-`index.html` だけを渡すと、試合データを読み込めません。
-`results/` はGitの追跡対象外です。
-
-## 6. アルゴリズムを変更して比較する
-
-開発するファイルは `duel/main.py` です。基本インターフェースを維持して編集します。
-
-```python
-def move(game_state: dict) -> dict:
-    # game_stateを使って方向を決める
-    return {"move": "up"}
-```
-
-戻り値の方向は `up`、`down`、`left`、`right` のいずれかです。
-`solo/` はSolo開発用、`opponents/` は比較対象用なので、通常のDuel開発では変更しません。
-
-比較するときは、変更前後の結果を別の保存先に残します。
-各保存先は、まだ存在しないフォルダ名にしてください。
+各バッチは開始時にソースを固定するため、実行途中で保存した変更は次回から反映されます。
+ソースを編集した後の結果と、以前のバッチの結果を混同しないよう、`summary.json` のハッシュも確認してください。
 
 ```powershell
-# 変更前
-python duel.py --opponent random --games 100 --seed 20261114 --output results/before --no-browser
-
-# duel/main.pyを編集してから、変更後を測定
-python duel.py --opponent random --games 100 --seed 20261114 --output results/after --no-browser
-```
-
-同じ対戦相手、試合数、開始Seedを使うと比較条件をそろえやすくなります。
-ただし、現在のCLIでは同じSeedだけでSnakeの配置や試合全体の完全一致を保証できません。
-1試合の勝敗だけで判断せず、複数試合の統計と死亡場面を併せて確認してください。
-
-授業で共有する際は、変更した戦略、対戦相手、試合数、勝率、終了ターンの統計、
-実行エラー数、気になった試合のSeedと盤面をまとめると振り返りやすくなります。
-測定中は戦略ファイルを編集せず、同じコードで全試合を実行してください。
-
-環境や対戦処理の自動テストは、次のコマンドで実行できます。
-このテストはアルゴリズムの強さを評価するものではありません。
-
-```powershell
+python duel.py --games 1
+python duel.py --games 100 --output results/my-test --no-browser
 python -m unittest discover -s tests -v
 ```
 
-## 7. Championを更新する：チームで採用したときだけ
+`--output` は存在しないフォルダを指定してください。既存結果への上書きは行いません。
+Championを変更するにはチームの通常の手順でmainを更新します。次の実行時にそのmainを自動取得します。
+旧 `opponents/champion/` と手動更新ツールは、この比較では使いません。
 
-通常の対戦ではChampionを更新する必要はありません。
-チームで新しい戦略を採用したときに、その実装を `duel/main.py` に置いて実行します。
-
-```powershell
-python -m tools.update_champion --label week-02
-```
-
-`week-02` はチームで識別しやすいバージョン名に置き換えます。
-このコマンドは `opponents/champion/main.py` と `version.json` を更新します。
-開発中の `duel/main.py` は変更しません。
-ラベル、元のGit HEAD、コピーしたファイルのSHA-256が記録されます。
-
-更新後の `opponents/champion/` をチームのGitの手順で共有すると、各メンバーが同じ比較対象を使えます。
-更新コマンド自体はコミット・Pushを行いません。
-現在の更新ツールは、単独で動く `duel/main.py` を対象としています。
-補助モジュールに分割した実装の固定方法は[対戦相手の管理](../opponents/README.md#championの更新)を参照してください。
-
-## 8. よくある問題
+## 7. よくある問題
 
 |症状|対処|
 |---|---|
-|`python` が見つからない|`py --version` を確認する。使える場合は `py -m venv .venv` で仮想環境を作る|
-|`Activate.ps1` を実行できない|有効化せず `.venv\Scripts\python.exe duel.py ...` を使う|
-|`No module named flask`|`.venv\Scripts\python.exe -m pip install -r requirements.txt` を実行し、同じPythonで対戦する|
-|`duel.py` や `requirements.txt` が見つからない|リポジトリのルートで実行しているか確認する|
-|`Battlesnake CLI not found`|Windowsではルートの `battlesnake.exe` を確認する。別の場所なら `--cli` で指定する|
-|`Port 8000 is unavailable` など|自分で起動したSoloサーバー等を終了するか、下記のように別ポートを指定する|
-|`Server ... exited` / `did not become ready`|表示されたログを確認する。戦略の構文エラーやimportエラーも記録される|
-|`Champion code and version.json differ`|共有されたChampion一式の整合性を確認する。チームで採用・更新する場合だけ更新コマンドを使う|
-|保存先が既に存在する|別の `--output` を指定するか、省略して日時フォルダに保存する|
-|ブラウザが自動で開かない|`Replay:` に表示された `index.html` を自分で開く|
-|ブラウザに試合が表示されない|`summary.js` と `game-xxx/` を含む日時フォルダ全体があるか確認する|
+|Pythonが見つからない|`py --version` を確認し、使える場合は `py -m venv .venv`|
+|Flask/Werkzeugがない|同じ仮想環境で `python -m pip install -r requirements.txt`|
+|Git fetchが失敗する|GitHubへの接続、originのURL、認証を確認する。古い版では続行しない|
+|mainに `duel/main.py` がない|チームのmainに共通のDuelエントリーを用意する|
+|Championのimportが失敗する|`opponent.log` を確認する。スナップショットはmain時点のファイルのみを使用する|
+|開発側で外部の自作モジュールが見つからない|開発側は `duel/` 一式を固定する。補助コードをその内部へ置く|
+|ポート競合|自分で起動したサーバーを終了するか、`--port 8100 --opponent-port 8101` を指定|
+|1試合が長い|`--game-timeout 300` などで試合全体の上限を変更。1手500msは変わらない|
+|公式画面が読み込めない|ターミナルの再生サーバーが起動中か、公式サイトへ接続できるか確認。ブラウザがローカルネットワーク接続の許可を求めた場合は自分で確認する|
+|再生データなし|実行エラーで完全な盤面や終了記録がない試合。ログを確認する|
 
-ポートを変更する例です。2体には異なるポートを指定します。
-
-```powershell
-python duel.py --opponent random --port 8100 --opponent-port 8101
-```
-
-1試合が長く、全体の実行制限に達する場合は、試合単位の上限を変更できます。
-次の例でも、1ターンの応答制限500msは変わりません。
-
-```powershell
-python duel.py --opponent random --game-timeout 300
-```
-
-## 9. macOS・Linuxでのセットアップ
-
-Windowsでの動作を検証済みです。macOS・Linux用の実行ファイル解決にも対応していますが、実機では未確認です。
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-```
-
-[公式CLIのリリース](https://github.com/BattlesnakeOfficial/rules/releases)からOS・CPUに対応した実行ファイルを入手し、
-`battlesnake` という名前でリポジトリのルートに配置します。
-圧縮ファイルを入手した場合は、展開した実行ファイルを使用してください。
-
-```bash
-chmod +x battlesnake
-python duel.py --opponent random
-```
-
-PATH上の `battlesnake` も利用できます。別の場所にある場合は `--cli /path/to/battlesnake` を指定します。
-同梱のWindows用 `battlesnake.exe` は使用しません。
-
-## 10. コマンド一覧
-
-仮想環境を有効化した状態で使うコマンドです。
-
-|目的|コマンド|
-|---|---|
-|Randomと1試合|`python duel.py --opponent random`|
-|Championと1試合|`python duel.py --opponent champion`|
-|Randomと100試合|`python duel.py --opponent random --games 100`|
-|Championと100試合|`python duel.py --opponent champion --games 100`|
-|自動ブラウザ表示を省略|`python duel.py --opponent random --games 100 --no-browser`|
-|保存先を指定|`python duel.py --opponent random --output results/my-run`|
-|開始Seedを指定|`python duel.py --opponent random --seed 42`|
-|別のCLIを使用|`python duel.py --opponent random --cli "C:\tools\battlesnake.exe"`|
-|対戦相手の一覧|`python duel.py --list`|
-|ヘルプ|`python duel.py --help`|
-|自動テスト|`python -m unittest discover -s tests -v`|
-|Championを更新|`python -m tools.update_champion --label week-02`|
-
-Soloの既存コマンドは `python -m solo.main`（サーバー起動）、`python -m solo.cmd`（Solo用100試合）です。
-Duelとは別の実行方法です。`solo.cmd` は自分でサーバーを起動するため、両方を同時に実行する必要はありません。
-
-構成・統計の定義・検証記録は[ローカルDuelの構成と運用](local-duel.md)、
-Botの出典とライセンスは[対戦相手の管理](../opponents/README.md)にまとめています。
+実行中のCtrl+Cでは子プロセスを終了し、完了済み結果を保存します。
+再生中のCtrl+Cは再生サーバーを停止するだけで、結果ファイルは残ります。

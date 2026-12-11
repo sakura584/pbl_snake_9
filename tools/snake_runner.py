@@ -35,7 +35,7 @@ def check_port(port):
 
 
 @contextmanager
-def snake_server(module, port, log_path, record_path, seed, color):
+def snake_server(module, port, log_path, record_path, seed, color, source_root=None):
     check_port(port)
     token = uuid.uuid4().hex
     env = {**os.environ, "PORT": str(port), "RUNNER_TOKEN": token,
@@ -43,8 +43,10 @@ def snake_server(module, port, log_path, record_path, seed, color):
     options = ({"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt"
                else {"start_new_session": True})
     with log_path.open("w", encoding="utf-8") as log:
-        process = subprocess.Popen([sys.executable, "-m", "tools.snake_server", module,
-                                    "--record", str(record_path)], cwd=ROOT, env=env,
+        command = [sys.executable, "-m", "tools.snake_server", module, "--record", str(record_path)]
+        if source_root:
+            command += ["--source-root", str(Path(source_root).resolve())]
+        process = subprocess.Popen(command, cwd=ROOT, env=env,
                                    stdout=log, stderr=subprocess.STDOUT, **options)
         try:
             deadline = time.monotonic() + 15

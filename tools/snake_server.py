@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import socket
+import sys
 import threading
 import time
 import traceback
@@ -65,7 +66,20 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("module")
     parser.add_argument("--record", type=Path, required=True)
+    parser.add_argument("--source-root", type=Path, help="isolated strategy snapshot root")
     args = parser.parse_args()
+    if args.source_root:
+        # The HTTP adapter is the local harness. All strategy/helper imports
+        # come from the snapshot, not from today's mutable working tree.
+        harness_root = Path(__file__).resolve().parent.parent
+        sys.path[:] = [str(args.source_root.resolve())] + [
+            path for path in sys.path if Path(path or os.getcwd()).resolve() != harness_root
+        ]
+        # Keep the harness's create_app reference, but do not leak already
+        # imported project modules into the strategy's import namespace.
+        sys.modules.pop('server', None)
+        sys.modules.pop('tools', None)
+        importlib.invalidate_caches()
     snake = importlib.import_module(args.module)
     record_lock = threading.Lock()
 
