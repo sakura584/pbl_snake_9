@@ -1,0 +1,74 @@
+name: Duel PR Tournament
+
+on:
+  workflow_dispatch:
+    inputs:
+      pr_numbers:
+        description: 'PR numbers (comma-separated; empty = all eligible PRs)'
+        type: string
+        default: ''
+      games_per_pair:
+        description: 'Games per pair'
+        type: number
+        default: 100
+      include_champion:
+        description: 'Include the current remote main as Champion'
+        type: boolean
+        default: false
+      seed:
+        description: 'First random seed'
+        type: number
+        default: 20261114
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: duel-pr-tournament
+  cancel-in-progress: false
+
+jobs:
+  tournament:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Install shared requirements
+        run: python -m pip install -r requirements.txt
+      - name: Select and freeze candidates
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBERS: ${{ inputs.pr_numbers }}
+          GAMES_PER_PAIR: ${{ inputs.games_per_pair }}
+          INCLUDE_CHAMPION: ${{ inputs.include_champion }}
+          FIRST_SEED: ${{ inputs.seed }}
+        run: |
+          $championArgs = @()
+          if ($env:INCLUDE_CHAMPION -eq 'true') { $championArgs += '--include-champion' }
+          python -X utf8 tournament.py prepare "--pr-numbers=$env:PR_NUMBERS" "--games-per-pair=$env:GAMES_PER_PAIR" "--seed=$env:FIRST_SEED" @championArgs
+      - name: Run round robin
+        run: python -X utf8 tournament.py run
+      - name: Publish results
+        if: always()
+        run: |
+          if (Test-Path -LiteralPath results/tournament-results/participants.json) {
+            python -X utf8 tournament.py report
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } else {
+            'Tournament preparation did not produce a manifest. See the workflow logs.' | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
+          }
+      - name: Upload match records
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: tournament-results
+          path: results/tournament-results/
+          retention-days: 30
+          if-no-files-found: warn

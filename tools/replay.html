@@ -17,10 +17,18 @@
 let report, replay, selected=0, frameIndex=0, timer=null;
 const $=id=>document.getElementById(id);
 const labels={win:'勝利',loss:'敗北',draw:'引き分け'};
+function roleName(role){return role==='development'?(report.metadata.development_name||'開発中'):(report.metadata.opponent_name||'対戦相手')}
+function outcomeLabel(result){
+ if(result.status!=='completed')return 'エラー';
+ if(report.metadata.development_name&&result.outcome!=='draw')return roleName(result.outcome==='win'?'development':'opponent')+' の勝利';
+ return labels[result.outcome];
+}
 function loadSummary(data){
  report=data; const s=data.summary;
+ document.querySelector('.legend .blue').textContent='■ '+roleName('development');
+ document.querySelector('.legend .orange').textContent='■ '+roleName('opponent');
  [['正常終了',`${s.completed} / ${s.requested}`],['勝率',s.win_rate===null?'—':`${(s.win_rate*100).toFixed(1)}%`],['引き分け',s.outcomes.draw||0],['実行エラー',s.errors]].forEach(([name,value])=>{const c=document.createElement('div');c.className='card';c.textContent=name;const b=document.createElement('strong');b.textContent=value;c.append(b);$('cards').append(c)});
- $('games').replaceChildren();data.results.forEach((r,i)=>{const row=document.createElement('tr');row.dataset.index=i;[i+1,r.seed,r.status==='completed'?labels[r.outcome]:'エラー',r.turns??'—'].forEach(v=>{const td=document.createElement('td');td.textContent=v;row.append(td)});row.onclick=()=>choose(i);$('games').append(row)});
+ $('games').replaceChildren();data.results.forEach((r,i)=>{const row=document.createElement('tr');row.dataset.index=i;[i+1,r.seed,outcomeLabel(r),r.turns??'—'].forEach(v=>{const td=document.createElement('td');td.textContent=v;row.append(td)});row.onclick=()=>choose(i);$('games').append(row)});
  const t=s.turns;$('stats').textContent=t?`n=${t.n}\n平均 ${t.mean.toFixed(2)} / 中央値 ${t.median.toFixed(2)}\n最小 ${t.min} / 最大 ${t.max}\n標準偏差（母） ${t.std_population.toFixed(2)}\n標準偏差（標本） ${t.std_sample===null?'—':t.std_sample.toFixed(2)}\np25 ${t.p25.toFixed(2)} / p75 ${t.p75.toFixed(2)}\np95 ${t.p95.toFixed(2)} / p99 ${t.p99.toFixed(2)}`:'正常終了した試合はありません';
  $('metadata').textContent=JSON.stringify(data.metadata,null,2);
  const loss=data.results.findIndex(r=>r.outcome==='loss');if(data.results.length)choose(loss<0?0:loss);else $('turn').textContent='記録済みの試合はありません';
@@ -41,7 +49,7 @@ function render(){
  const roleIds={};Object.entries(replay.records).forEach(([role,entries])=>{const entry=entries.find(e=>e.state.you);if(entry)roleIds[entry.state.you.id]=role});
  const snakes=[...b.snakes];const deadIds=new Set();if(frameIndex===replay.frames.length-1)replay.endings.forEach(e=>{if(!snakes.some(s=>s.id===e.you.id)){snakes.push(e.you);deadIds.add(e.you.id)}});
  snakes.forEach(s=>{const dead=deadIds.has(s.id);ctx.globalAlpha=dead?.45:1;[...s.body].reverse().forEach(p=>block(p,roleIds[s.id]==='development'?'#38bdf8':'#fb923c'));ctx.globalAlpha=1;const h=s.body[0];if(!h)return;block(h,dead?'#f43f5e':roleIds[s.id]==='development'?'#bae6fd':'#fed7aa',7);ctx.fillStyle='#0b1220';ctx.font=`bold ${Math.round(cell*.35)}px system-ui`;ctx.textAlign='center';ctx.fillText(dead?'×':'●',px(h.x)+cell/2,py(h.y)+cell*.65)});
- $('detail').replaceChildren();snakes.forEach(s=>{const p=document.createElement('div');const role=roleIds[s.id];p.className=role==='development'?'blue':'orange';const rec=(replay.records[role]||[]).find(e=>e.event==='move'&&e.state.turn===f.turn);p.textContent=`${role==='development'?'開発中':'対戦相手'} · 体力 ${s.health} · 体長 ${s.length}${deadIds.has(s.id)?' · 死亡':''}${rec?` · 選択 ${rec.response?.move||'エラー'} (${rec.elapsed_ms.toFixed(2)} ms)`:''}`;$('detail').append(p)});
+ $('detail').replaceChildren();snakes.forEach(s=>{const p=document.createElement('div');const role=roleIds[s.id];p.className=role==='development'?'blue':'orange';const rec=(replay.records[role]||[]).find(e=>e.event==='move'&&e.state.turn===f.turn);p.textContent=`${roleName(role)} · 体力 ${s.health} · 体長 ${s.length}${deadIds.has(s.id)?' · 死亡':''}${rec?` · 選択 ${rec.response?.move||'エラー'} (${rec.elapsed_ms.toFixed(2)} ms)`:''}`;$('detail').append(p)});
  $('state').textContent=JSON.stringify(f,null,2);$('links').replaceChildren();['cli.log','cli.jsonl','development.log','opponent.log','result.json'].forEach(file=>{const a=document.createElement('a');a.href=`${replay.result.directory}/${file}`;a.textContent=file;a.style.marginRight='12px';$('links').append(a)});
 }
 $('slider').oninput=()=>{pause();seek(Number($('slider').value))};$('first').onclick=()=>{pause();seek(0)};$('previous').onclick=()=>{pause();seek(frameIndex-1)};$('next').onclick=()=>{pause();seek(frameIndex+1)};$('last').onclick=()=>{pause();seek(replay.frames.length-1)};$('death').onclick=()=>{pause();seek(replay.frames.length-2)};

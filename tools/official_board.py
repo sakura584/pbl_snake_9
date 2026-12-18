@@ -146,19 +146,29 @@ def board_server(path):
                 for name, item in games.items():
                     result = item['result']
                     label = dict(win='勝利', loss='敗北', draw='引き分け').get(result['outcome'], '実行エラー')
+                    if 'development_name' in result:
+                        winner = {'win': result['development_name'], 'loss': result['opponent_name']}
+                        loser = {'win': result['opponent_name'], 'loss': result['development_name']}
+                        if result['outcome'] in winner:
+                            label = f"{winner[result['outcome']]} の勝利 / {loser[result['outcome']]} の敗北"
                     links = '再生データなし（ログを確認）'
                     if item['path'].is_file():
                         before = max(0, (result.get('turns') or 0) - 1)
                         links = (f'<a target="_blank" rel="noopener" href="{escape(official_url(self.server.engine, name, before))}">公式で死亡直前を見る</a>　'
                                  f'<a target="_blank" rel="noopener" href="{escape(official_url(self.server.engine, name, autoplay=True))}">最初から再生</a>')
-                    rows.append(f'<tr><td>{escape(name)}</td><td>{result["seed"]}</td><td>{label}</td><td>{result.get("turns")}</td><td>{links}</td></tr>')
+                    rows.append(f'<tr><td>{escape(name)}</td><td>{result["seed"]}</td><td>{escape(label)}</td><td>{result.get("turns")}</td><td>{links}</td></tr>')
+                first_result = next(iter(games.values()))['result']
+                participants = ('水色＝' + escape(first_result['development_name']) +
+                                '、オレンジ＝' + escape(first_result['opponent_name'])
+                                if 'development_name' in first_result
+                                else 'development＝開発中、opponent＝実行時のリモートmain')
                 page = ('<!doctype html><html lang="ja"><meta charset="utf-8"><title>保存試合を公式ビューアーで再生</title>'
                         '<style>body{font:16px system-ui;max-width:1100px;margin:40px auto;padding:0 20px;background:#101827;color:#e2e8f0}'
                         'table{width:100%;border-collapse:collapse}td,th{padding:12px;text-align:left;border-bottom:1px solid #334155}a{color:#7dd3fc}p{line-height:1.8}</style>'
                         '<h1>保存試合を公式ビューアーで再生</h1><p>敗北を選ぶと、その試合の保存盤面を公式サイトで表示します。戦略の再実行はしません。<br>'
-                        'development＝開発中、opponent＝実行時のリモートmain。死因コードは元記録にないためunknown表示です。<br>'
+                        + participants + '。死因コードは元記録にないためunknown表示です。<br>'
                         'このターミナルは確認が終わるまで開いておき、終了時にCtrl+Cを押してください。</p>'
-                        '<table><tr><th>試合</th><th>Seed</th><th>開発側の結果</th><th>終了Turn</th><th>公式ビューアー</th></tr>'
+                        '<table><tr><th>試合</th><th>Seed</th><th>結果</th><th>終了Turn</th><th>公式ビューアー</th></tr>'
                         + ''.join(rows) + '</table></html>').encode('utf-8')
                 self.send_headers(200, 'text/html; charset=utf-8', len(page))
                 self.wfile.write(page)

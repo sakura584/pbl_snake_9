@@ -71,6 +71,30 @@ python replay.py results/日時/game-001
 統計の定義、エラー対処、ソースの分離方法は
 [ローカルDuelの詳細](docs/local-duel.md)と[対戦相手の出典・管理](opponents/README.md)を参照してください。
 
+## GitHub ActionsでPR同士を総当たり対戦
+
+授業で評価したい候補は、main宛てのPRを作成して `duel-candidate` ラベルを付けます。
+初回のみ、リポジトリの Issues → Labels でこのラベルを作成してください。
+ラベル付きのopen・非Draft PRで、同じリポジトリのブランチにあり、`duel/` 以下のPythonコードが変更されているものが対象です。テストやREADMEだけの変更は除外されます。
+
+1. GitHubの Actions → **Duel PR Tournament** → **Run workflow** を開く（mainへのworkflow取り込み後に利用可能）。
+2. 実行ブランチをmainにする。`pr_numbers` は空欄なら全対象、`10,12,15` のように入力するとそのPRに限定。指定PRが参加条件を満たさなければエラーになる。
+3. `games_per_pair` は通常100、初回の動作確認は3。`include_champion` を有効にするとmainも参加する。
+4. 実行後、Summaryで対象PR・除外理由・勝率表・順位・応答時間を確認する。
+5. Artifactsの `tournament-results` をダウンロードして同名のフォルダに展開する（保持期間30日）。
+
+例としてPR #10とPR #12の対戦を再生するには、リポジトリのルートで以下を実行します。
+
+```powershell
+python replay.py "tournament-results/matches/pr-10-vs-pr-12"
+```
+
+対戦ごとに水色とオレンジを割り当て、ビューアーにPR番号を表示します。各組み合わせの `index.html` も利用できます。
+両者のソースとコミットは実行開始時に固定します。補助コードは `duel/` 内に置いてください。エラーを含む結果は暫定順位として表示し、Artifactにログと正常終了試合のリプレイを保存します。
+授業後は、次回の対戦対象から外したいPRのラベルを外してください。
+
+初回の実行設定と設計は [PR総当たり戦の計画書](docs/pr-tournament-plan.md) を参照してください。
+
 ## 開発対象とテスト
 
 `duel/main.py` の `move(game_state)` を編集します。`solo/` や `opponents/` の変更は不要です。

@@ -38,32 +38,47 @@ def read_records(path):
 
 
 def run_match(cli, opponent, seed, directory, port=8000, opponent_port=8001, game_timeout=120,
-              champion_root=None, development_root=None):
+              champion_root=None, development_root=None, *, opponent_root=None,
+              names=None, reverse_order=False):
     """Save raw artifacts and return (result, replay). Errors never become wins/losses."""
+    if champion_root is not None and opponent_root is not None:
+        raise ValueError('Specify only one opponent source.')
+    opponent_root = opponent_root if opponent_root is not None else champion_root
+    development_name, opponent_name = names or ("development", "opponent")
+    if development_name == opponent_name:
+        raise ValueError('Snake names must be distinct.')
     directory = Path(directory).resolve()
     directory.mkdir(parents=True, exist_ok=False)
     result = dict(seed=seed, opponent=opponent, status="error", outcome=None, turns=None,
                   error=None, directory=directory.name)
-    if opponent == 'champion' and champion_root is None:
+    if names is not None:
+        result.update(development_name=development_name, opponent_name=opponent_name,
+                      reverse_order=reverse_order)
+    if opponent == 'champion' and opponent_root is None:
         raise ValueError('Champion must be a pinned remote-main snapshot; run duel.py to fetch it.')
     if port == opponent_port:
         raise ValueError("The two server ports must differ.")
-    check_port(port)
-    check_port(opponent_port)
-    command = [str(cli), "play", "--name", "development", "--url", f"http://127.0.0.1:{port}",
-               "--name", "opponent", "--url", f"http://127.0.0.1:{opponent_port}",
+    registrations = [(development_name, port), (opponent_name, opponent_port)]
+    if reverse_order:
+        registrations.reverse()
+    command = [str(cli), "play"]
+    for name, server_port in registrations:
+        command.extend(["--name", name, "--url", f"http://127.0.0.1:{server_port}"])
+    command.extend([
                "--width", str(WIDTH), "--height", str(HEIGHT), "--gametype", "standard",
                "--timeout", str(TIMEOUT_MS), "--seed", str(seed), "--delay", "0", "--duration", "0",
                "--foodSpawnChance", "15", "--minimumFood", "1",
-               "--output", str(directory / "cli.jsonl")]
+               "--output", str(directory / "cli.jsonl")])
     result["command"] = command
     started = time.perf_counter()
     try:
+        check_port(port)
+        check_port(opponent_port)
         with ExitStack() as stack:
             for role, module, server_port, color, source_root in (
                 ("development", "duel.main", port, "#38bdf8", development_root),
-                ("opponent", "duel.main" if champion_root else OPPONENTS[opponent],
-                 opponent_port, "#fb923c", champion_root),
+                ("opponent", "duel.main" if opponent_root else OPPONENTS[opponent],
+                 opponent_port, "#fb923c", opponent_root),
             ):
                 options = {"source_root": source_root} if source_root else {}
                 stack.enter_context(snake_server(module, server_port, directory / f"{role}.log",
@@ -85,8 +100,10 @@ def run_match(cli, opponent, seed, directory, port=8000, opponent_port=8001, gam
         if not frames:
             raise RuntimeError("CLI did not export any board frames")
         final = exported[-1]
+        if not final["isDraw"] and final["winnerName"] not in (development_name, opponent_name):
+            raise RuntimeError("CLI returned an unexpected winner name")
         outcome = "draw" if final["isDraw"] else (
-            "win" if final["winnerName"] == "development" else "loss")
+            "win" if final["winnerName"] == development_name else "loss")
         result.update(status="completed", outcome=outcome, turns=frames[-1]["turn"])
     except (OSError, RuntimeError, ValueError, subprocess.TimeoutExpired) as error:
         result["error"] = str(error)

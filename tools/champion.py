@@ -23,16 +23,11 @@ def file_hashes(directory):
             if path.is_file() and '__pycache__' not in path.parts and path.suffix != '.pyc'}
 
 
-def prepare_champion(destination, repository=ROOT):
-    """Fetch once, pin FETCH_HEAD, and export the entire repository at that SHA.
-
-    No cached fallback: failure to fetch must never silently select an old main.
-    Git archive also keeps the snapshot free of the working tree's edits.
-    """
+def export_revision(destination, revision, repository=ROOT, duel_only=False):
+    """Export a pinned commit without modifying the current working tree."""
     repository, destination = Path(repository), Path(destination)
-    git(repository, 'fetch', '--no-tags', 'origin', 'main')
-    revision = git(repository, 'rev-parse', 'FETCH_HEAD^{commit}').decode().strip()
-    archive = git(repository, 'archive', '--format=zip', revision)
+    paths = ('duel',) if duel_only else ()
+    archive = git(repository, 'archive', '--format=zip', revision, *paths)
     destination.mkdir(parents=True, exist_ok=False)
     with zipfile.ZipFile(io.BytesIO(archive)) as snapshot:
         for entry in snapshot.infolist():
@@ -41,9 +36,17 @@ def prepare_champion(destination, repository=ROOT):
                 raise RuntimeError('Unsafe path in Champion snapshot')
         snapshot.extractall(destination)
     if not (destination / 'duel/main.py').is_file():
-        raise RuntimeError(f'Remote main {revision} has no duel/main.py')
+        raise RuntimeError(f'Commit {revision} has no duel/main.py')
+    return file_hashes(destination / 'duel')
+
+
+def prepare_champion(destination, repository=ROOT):
+    """Fetch once and export the entire remote main at that SHA."""
+    git(repository, 'fetch', '--no-tags', 'origin', 'main')
+    revision = git(repository, 'rev-parse', 'FETCH_HEAD^{commit}').decode().strip()
+    hashes = export_revision(destination, revision, repository)
     return dict(remote='origin', branch='main', commit=revision,
-                files_sha256=file_hashes(destination / 'duel'))
+                files_sha256=hashes)
 
 
 def snapshot_development(destination, source=ROOT / 'duel'):
