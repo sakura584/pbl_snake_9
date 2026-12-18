@@ -86,32 +86,28 @@ def _get_non_blocking_moves(
 # 3. 体力が11以上なら、りんごを取らない方向を優先する。
 # 4. しっぽへの経路がなければ、壁から壁までふさぐ方向を避ける。
 # 5. 最後に、残った候補からランダムに選ぶ。
+
+
 def move_long(game_state: typing.Dict) -> typing.Dict:
-    """Strategy for snakes with length 12 or greater."""
-    # 共通処理で、壁・自分の体・逆走を避けた候補を取得する。
+    """Strategy for long snakes."""
+
     safe_moves, next_positions = get_safe_moves(game_state)
 
     if not safe_moves:
-        print(
-            f"MOVE {game_state['turn']}: "
-            "No safe moves detected! Moving down"
-        )
         return {"move": "down"}
 
-    board_width = game_state["board"]["width"]
-    board_height = game_state["board"]["height"]
-    health = game_state["you"]["health"]
+    snake = game_state["you"]
+    health = snake["health"]
     foods = game_state["board"].get("food", [])
-    food_cells = {
-        (food["x"], food["y"])
-        for food in foods
-    }
 
-    # 体力が11未満のときは、壁ふさぎよりもりんごを優先する。
-    # 各候補方向から最も近いりんごまでの距離を計算し、
-    # その距離が最小になる方向だけを残す。
-    if health < 11 and foods:
-        # 各候補方向へ進んだ後の位置から、最も近いりんごまでの距離を求める。
+    # 敵の情報を取得
+    enemy = next(
+        s for s in game_state["board"]["snakes"]
+        if s["id"] != snake["id"]
+    )
+
+    # 自分が相手より短い場合、または体力が少ない場合はリンゴを狙う
+    if (snake["length"] <= enemy["length"] or health <= 7) and foods:
         food_distances = {
             move: min(
                 food_distance(next_positions[move], food)
@@ -119,58 +115,50 @@ def move_long(game_state: typing.Dict) -> typing.Dict:
             )
             for move in safe_moves
         }
+
         nearest_food_distance = min(food_distances.values())
 
-        # 最も近いりんごに近づく候補だけを残す。
-        safe_moves = [
+        food_moves = [
             move
             for move in safe_moves
             if food_distances[move] == nearest_food_distance
         ]
-    else:
-        # 体力が11以上のときは、壁ふさぎよりもりんご回避を優先する。
-        # 移動先がりんごではない安全な方向だけを先に残す。
-        if health >= 11:
-            non_food_moves = [
-                move
-                for move in safe_moves
-                if (
-                    next_positions[move]["x"],
-                    next_positions[move]["y"],
-                ) not in food_cells
-            ]
 
-            # りんご以外の安全な方向がある場合だけ候補を置き換える。
-            # すべてりんごの場合は候補を空にせず、生存を優先する。
-            if non_food_moves:
-                safe_moves = non_food_moves
+        return {"move": random.choice(food_moves)}
 
-        # しっぽを追うための目的地は、現在の最後尾のマスにする。
-        tail = point(game_state["you"]["body"][-1])
+    # 攻撃モード：体長7以上かつ敵より長い場合
+    if snake["length"] >= 7 and (snake["length"] - 2) > enemy["length"]:
+        enemy_head = enemy["body"][0]
 
-        # まず、りんごを避けながらしっぽへの経路を探す。
-        # longでは、壁ふさぎよりもしっぽ追跡を優先する。
-        tail_move = find_path_move(
-            game_state,
+        best_move = min(
             safe_moves,
-            {tail},
-            avoid_food=True,
-        )
-        if tail_move is not None:
-            print(f"MOVE {game_state['turn']}: {tail_move}")
-            return {"move": tail_move}
-
-        # しっぽへの経路がない場合だけ、壁ふさぎを避ける。
-        safe_moves = _get_non_blocking_moves(
-            game_state,
-            safe_moves,
-            next_positions,
-            foods,
-            board_width,
-            board_height,
+            key=lambda move: (
+                abs(next_positions[move]["x"] - enemy_head["x"])
+                + abs(next_positions[move]["y"] - enemy_head["y"])
+            )
         )
 
-    # 条件を満たした候補の中からランダムに選ぶ。
-    next_move = random.choice(safe_moves)
-    print(f"MOVE {game_state['turn']}: {next_move}")
-    return {"move": next_move}
+        return {"move": best_move}
+
+    # それ以外はしっぽを追う
+    # 攻撃条件を満たさない場合も、リンゴを探す
+    if foods:
+        food_distances = {
+            move: min(
+                food_distance(next_positions[move], food)
+                for food in foods
+        )
+        for move in safe_moves
+        }
+
+        nearest_food_distance = min(food_distances.values())
+
+        food_moves = [
+            move
+            for move in safe_moves
+            if food_distances[move] == nearest_food_distance
+        ]
+
+        return {"move": random.choice(food_moves)}
+
+    return {"move": random.choice(safe_moves)}
